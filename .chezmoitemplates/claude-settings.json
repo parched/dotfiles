@@ -1,13 +1,35 @@
-{
-  "theme": "auto",
-  "model": "opus",
-  "effortLevel": "high",
-  "statusLine": {
-    "type": "command",
-{{- if eq .chezmoi.os "windows" }}
-    "command": "pwsh -NoProfile -File {{ .chezmoi.homeDir | replace "\\" "/" }}/.claude/statusline.ps1"
-{{- else }}
-    "command": "~/.claude/statusline.sh"
-{{- end }}
-  }
-}
+{{- /*
+Merges the managed Claude Code settings into an existing settings.json and
+keeps everything else Claude Code writes there (/config, /permissions,
+plugins). The input is returned unchanged when the managed keys already
+match; otherwise it's rewritten with sorted keys.
+
+Effort is set per model under modelSettings: for current models Claude Code
+ignores a top-level effortLevel in user settings, and /effort saves there too.
+
+Takes a dict: current (the file's contents, "" when missing) and chezmoi.
+*/ -}}
+{{- $statusLine := "~/.claude/statusline.sh" -}}
+{{- if eq .chezmoi.os "windows" -}}
+{{-   $statusLine = printf "pwsh -NoProfile -File %s/.claude/statusline.ps1" (.chezmoi.homeDir | replace "\\" "/") -}}
+{{- end -}}
+{{- $managed := dict
+      "theme" "auto"
+      "model" "opus"
+      "statusLine.type" "command"
+      "statusLine.command" $statusLine
+      "modelSettings.opus.effortLevel" "high" -}}
+{{- $original := dict -}}
+{{- $merged := dict -}}
+{{- if .current -}}
+{{-   $original = fromJson .current -}}
+{{-   $merged = fromJson .current -}}
+{{- end -}}
+{{- range $path, $value := $managed -}}
+{{-   $merged = setValueAtPath $path $value $merged -}}
+{{- end -}}
+{{- if eq (toJson $original) (toJson $merged) -}}
+{{-   .current -}}
+{{- else -}}
+{{-   toPrettyJson "  " $merged -}}
+{{- end -}}
