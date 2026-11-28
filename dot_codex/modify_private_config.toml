@@ -7,13 +7,20 @@ reformats it and drops comments.
 
 daemon_auto_start: stop Codex leaving an app-server daemon and a self-updater
 running after the CLI exits.
+
+approvals_reviewer: have a reviewer model answer approval requests (sandbox
+escalations, network access) instead of prompting. Commands still run in the
+workspace-write sandbox by default; same as the --approve-for-me flag.
 */ -}}
 {{- $config := dict -}}
 {{- if .chezmoi.stdin -}}
 {{-   $config = fromToml .chezmoi.stdin -}}
 {{- end -}}
-{{- if eq (toString (dig "features" "daemon_auto_start" "" $config)) "false" -}}
+{{- if and (eq (toString (dig "features" "daemon_auto_start" "" $config)) "false")
+           (eq (toString (dig "approvals_reviewer" "" $config)) "auto_review") -}}
 {{-   .chezmoi.stdin -}}
 {{- else -}}
-{{-   toToml (setValueAtPath "features.daemon_auto_start" false $config) -}}
+{{-   $config = setValueAtPath "features.daemon_auto_start" false $config -}}
+{{-   $config = setValueAtPath "approvals_reviewer" "auto_review" $config -}}
+{{-   toToml $config -}}
 {{- end -}}
