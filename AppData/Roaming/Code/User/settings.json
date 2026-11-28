@@ -46,6 +46,17 @@
   "redhat.telemetry.enabled": false,
   "terminal.integrated.defaultProfile.windows": "Git Bash",
   "terminal.integrated.scrollback": 10000,
+  "workbench.colorCustomizations": {
+    // Make the pinned command header clearly separate from the output below.
+    // The background must be opaque or scrolled text shows through it.
+    "terminalStickyScroll.border": "#3b82f6",
+    "[*Dark*]": {
+      "terminalStickyScroll.background": "#1c2a40",
+    },
+    "[*Light*]": {
+      "terminalStickyScroll.background": "#dce8fc",
+    },
+  },
   "vim.useCtrlKeys": false,
   "vim.vimrc.enable": true,
   "vitest.shellType": "terminal",
