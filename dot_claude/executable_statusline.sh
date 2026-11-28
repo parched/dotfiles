@@ -3,9 +3,10 @@
 
 input=$(cat)
 
-IFS=$'\x1f' read -r model cwd project style used size ctx_tokens cost dur api_dur added removed < <(
+IFS=$'\x1f' read -r model effort cwd project style used size ctx_tokens cost dur api_dur added removed < <(
   jq -r '[
     .model.display_name // "",
+    .effort.level // "",
     .workspace.current_dir // .cwd // "",
     .workspace.project_dir // "",
     .output_style.name // "",
@@ -32,7 +33,7 @@ fmt_dur() {
 
 parts=()
 
-[[ -n $model ]] && parts+=("$model")
+[[ -n $model ]] && parts+=("$model${effort:+ ($effort)}")
 
 # Directory: relative to the project when inside it, otherwise ~-abbreviated.
 if [[ -n $cwd ]]; then

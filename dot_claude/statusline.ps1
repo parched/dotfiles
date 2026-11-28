@@ -17,7 +17,11 @@ function Format-Duration($ms) {
 
 $parts = @()
 
-if ($j.model.display_name) { $parts += $j.model.display_name }
+if ($j.model.display_name) {
+  $m = $j.model.display_name
+  if ($j.effort.level) { $m += " ($($j.effort.level))" }
+  $parts += $m
+}
 
 # Directory: relative to the project when inside it, otherwise ~-abbreviated.
 $cwd = if ($j.workspace.current_dir) { $j.workspace.current_dir } else { $j.cwd }
