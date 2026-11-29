@@ -60,7 +60,7 @@ else
   echo "Git Credential Manager $gcm_version is already installed at $gcm."
 fi
 
-voxtype_version="1.1.1"
+voxtype_version="1.3.2"
 voxtype="$bin_dir/voxtype"
 if [ "$("$voxtype" --version 2>/dev/null | awk '{ print $2 }')" != "$voxtype_version" ]; then
   if [ "$(uname -m)" != "x86_64" ]; then
