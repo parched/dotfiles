@@ -318,6 +318,10 @@ on_transcription = false
 # filler_words = ["uh", "um", "er", "ah", "eh", "hmm", "hm", "mm", "mhm"]
 
 [osd]
+# Off: the prebuilt gtk4 frontend needs gtk4-layer-shell (not installed) and
+# the release ships no native build. The tray icon shows recording state.
+enabled = false
+#
 # On-screen display frontend.
 # - gtk4: Default toolkit frontend
 # - native: SCTK + wgpu + egui frontend
