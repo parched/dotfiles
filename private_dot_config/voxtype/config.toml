@@ -317,6 +317,11 @@ on_transcription = false
 # filter_filler_words = true
 # filler_words = ["uh", "um", "er", "ah", "eh", "hmm", "hm", "mm", "mhm"]
 
+[meeting]
+# Meeting mode stays off. Without this, the tray asks "Turn on Voxtype
+# meetings?" every time the daemon starts.
+offer_enable = false
+
 [osd]
 # Off: the prebuilt gtk4 frontend needs gtk4-layer-shell (not installed) and
 # the release ships no native build. The tray icon shows recording state.
