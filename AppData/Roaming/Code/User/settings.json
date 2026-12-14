@@ -70,4 +70,5 @@
   "claudeCode.hideOnboarding": true,
   "git.blame.editorDecoration.enabled": true,
   "keyboard.dispatch": "keyCode",
+  "window.restoreWindows": "none",
 }
