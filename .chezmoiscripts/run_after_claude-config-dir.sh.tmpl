@@ -1,8 +1,15 @@
 {{- /*
 Dev containers may set CLAUDE_CONFIG_DIR to a persistent volume; write the
-managed settings into the file there too so they still apply. -ef compares the resolved
-directories, so trailing slashes, a literal ~ and symlinks to ~/.claude are
-all treated as the default location.
+managed settings into the file there too so they still apply, and link its
+skills folder to ~/.claude/skills. -ef compares the resolved directories, so
+trailing slashes, a literal ~ and symlinks to ~/.claude are all treated as the
+default location. Renders nothing when both are already in place.
+
+Known gap: the whole skills folder is linked, not each managed skill. Once
+Claude Code has written to CLAUDE_CONFIG_DIR/skills (e.g. skills/synced), the
+folder isn't empty and the script fails until it's emptied. Once linked,
+skills installed in the container land in ~/.claude/skills, so they're lost on
+a rebuild if $HOME isn't on the persistent volume.
 */ -}}
 {{- $dir := regexReplaceAll "^~" (env "CLAUDE_CONFIG_DIR") (env "HOME") -}}
 {{- if and (ne .chezmoi.os "windows") $dir -}}
@@ -13,6 +20,27 @@ all treated as the default location.
 {{-       $current = include $path -}}
 {{-     end -}}
 {{-     $content := includeTemplate "claude-settings.json" (dict "current" $current "chezmoi" .chezmoi) -}}
-{{-     template "write-file.sh" (dict "path" $path "content" $content) -}}
+{{-     $settings := includeTemplate "write-file.sh" (dict "path" $path "content" $content) -}}
+{{-     $link := joinPath $dir "skills" -}}
+{{-     $target := joinPath (env "HOME") ".claude" "skills" -}}
+{{-     $linked := output "sh" "-c" `[ -L "$1" ] && [ "$1" -ef "$2" ] && echo linked; :` "sh" $link $target -}}
+{{-     if $settings -}}
+{{        $settings }}
+{{-     else if not $linked -}}
+#!/bin/sh
+set -eu
+{{      end -}}
+{{-     if not $linked -}}
+# Links {{ $link }} to {{ $target }}, if it's missing or an empty folder.
+link={{ $link | shellQuote }}
+target={{ $target | shellQuote }}
+if [ -L "$link" ] || { [ -e "$link" ] && ! { [ -d "$link" ] && [ -z "$(ls -A -- "$link")" ]; }; }; then
+  echo "$link isn't an empty folder, so it can't be linked to $target. Add its skills to chezmoi's dot_claude/skills or remove them, then run chezmoi apply again." >&2
+  exit 1
+fi
+mkdir -p {{ $dir | shellQuote }}
+if [ -d "$link" ]; then rmdir -- "$link"; fi
+ln -s "$target" "$link"
+{{      end -}}
 {{-   end -}}
 {{- end -}}
