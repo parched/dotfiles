@@ -1,36 +1,116 @@
 ---
 name: x-review
-description: Review a change with Codex in rounds, triaging and fixing until nothing notable is left.
+description: Review a change with Codex, its structure and then its bugs in rounds, triaging and fixing until nothing notable is left.
 disable-model-invocation: true
 argument-hint: "[commit <sha> | base <sha> | uncommitted]"
 ---
 
-Use the Codex CLI as a second reviewer: run `codex exec review`, triage what it finds, fix, and review again until the
-rounds stop finding real issues. Codex reads the repo's agent instructions and docs on its own, writes its own probes,
-runs the tests, and reads beyond the diff, so its findings are usually real.
+Use the Codex CLI as a second reviewer, on a different model from the one that likely wrote the change. A review has
+three stages: a structure pass, a loop of bug rounds, and a final structure pass. Codex reads the repo's agent
+instructions and docs on its own, writes its own probes, runs the tests, and reads beyond the diff, so its findings are
+usually real.
 
 Scope: $ARGUMENTS. If that's empty, review the uncommitted changes if the tree is dirty, otherwise ask which commits.
 If it's a bare sha, ask whether to review that commit or everything since it.
 
-## The loop
+## The stages
+
+1. **Structure first.** Run a structure pass on the change (see The structure pass) and triage it (see Triaging
+   structure). Make the agreed fixes before any bug round: hunting bugs in code that's about to move wastes rounds, and
+   some bugs go away with the restructure. The stage is done when every finding is fixed, declined with a reason, or
+   decided by the user, and every agreed fix is made and tested.
+2. **The bug loop**, in rounds (see The bug loop), until a stop sign shows.
+3. **Structure again.** Run one more structure pass, on the whole change with its fixes: bug fixes are where special
+   cases creep in. Triage it the same way. If its fixes change behaviour, run a bug round on them.
+
+The review is done when the last stage is, every test passes or fails only as it did before the change, and you've
+asked the user before committing.
+
+## The structure pass
+
+`codex exec review` looks for bugs, so the structure pass runs `codex exec` with a prompt of its own, in a read-only
+sandbox. Write the prompt below to a file in your scratchpad, with `<change>` replaced by how to see the change:
+
+- One commit: `git show <sha>`, and in the final pass also `git diff`, for the fixes on top of it.
+- A series: `git diff <base>`, which includes uncommitted edits to tracked files, and `git status` for untracked ones.
+- Uncommitted: `git diff HEAD` and `git status`.
+
+```
+Review the structure of the change shown by <change>, not its correctness: whether it's built into the code or bolted
+on. First read the repo's own guidance on writing and reviewing code (AGENTS.md, CLAUDE.md, CONTRIBUTING.md,
+DEVELOPMENT.md and the like, and the docs they point to), and apply it along with the list below. Read the code around
+the change, not just the diff, to see what already exists.
+
+Report every instance of these you find, even when the code works:
+
+- A decision, condition, list or mapping made in more than one place, including across languages and processes.
+- A type stretched to hold something it doesn't describe: a field only the new code reads, a placeholder value that
+  only fills a field, a stand-in object whose methods all fail, a name or doc comment that no longer fits.
+- Code that works around another part of the code rather than changing it: checking where its input came from,
+  dropping what a producer gives, a comment explaining what another module does.
+- A second way to do something the code already does, such as a second parser, retry loop or helper, or functions
+  that differ only in their last step.
+- A mismatch hidden from the type checker: a cast, a type widened until two types fit, a fallback that turns a
+  mismatch into an empty value, a check loosened rather than replaced.
+- Values that must agree but are computed separately and kept in step by comparison, or the same work done twice.
+- Code in a module its job doesn't belong to, or tests in another module's test file.
+
+Bugs, naming and formatting are covered elsewhere: keep to structure. For each finding, give its locations, what's wrong
+with the structure, and the change that would fix it. List the findings, most significant first, as
+`- [Major|Minor] <title> — <path>:<lines>`. Major means it will make later changes harder or lead to bugs. Minor means
+the code would be tidier without it, but it works and stays easy to change.
+```
+
+Run it in the background as for a bug round:
+
+```
+codex exec -s read-only -m <latest astra> -c model_reasoning_effort='"high"' \
+  -o <scratchpad>/codex-structure-<pass>.md - < <scratchpad>/structure-prompt.md \
+  > <scratchpad>/codex-structure-log-<pass>.txt 2>&1
+```
+
+## Triaging structure
+
+Triage each Major finding on its own. Take the Minor ones together: fix the cheap local ones, and list the rest to the
+user in a line each, without probing them. Sort each finding into one of:
+
+- **Fix**: local and in the change's scope, such as a function in the wrong module, a helper written twice, or a cast
+  a better type can replace.
+- **The user's call**: a restructure across modules, or one that undoes a design decision. Propose it: what moves
+  where, what it removes, roughly how big it is, and whether it goes in a refactor commit before the change. Make the
+  agreed ones before the bug loop.
+- **Declined**: the structure is right for a reason the reviewer couldn't see, or the finding is only taste. Report
+  why. If the reason isn't visible in the code, put it in a comment there: the next reader won't see it either.
+- **Out of scope**: the structure was like that before the change. Report it; leave the code alone.
+
+When the first pass finds more than a handful of Majors, or several that share a cause, the change's approach is the
+problem, not each finding. Stop triaging them one by one. Group the Majors by cause, and propose to the user how to
+reshape the change as a whole: which refactors go first, and what the change looks like on top of them. Once the user
+decides, triage whatever the reshaped change still leaves.
+
+Run two passes only, one at each end. Structure findings drift into taste faster than bug findings drift into extreme
+values, so a structure pass doesn't loop. In the final pass, findings that are all Minor, naming or preference, or that
+reverse the first pass's, mean the structure is settled.
+
+## The bug loop
 
 Each round:
 
-1. **Run** a review (see Running it). The first round covers the change; every later round uses `--uncommitted`, with
-   fixes left uncommitted between rounds. That covers only the fixes if the change was committed, and the change with
-   its fixes if it wasn't. If the tree has edits outside the change when you start, ask before the first round:
-   `--uncommitted` would pull them into later rounds.
-2. **Read** the findings (see Reading the output).
-3. **Triage** every finding, P3s included, into one of the five buckets (see Triage).
+1. **Run** a review (see Running a bug round). The first round covers the change with any structure fixes: if the
+   change is committed and the fixes aren't, use `--base` with the change's base, which covers both. Every later round
+   uses `--uncommitted`, with fixes left uncommitted between rounds. That covers only the fixes if the change was
+   committed, and the change with its fixes if it wasn't. If the tree has edits outside the change when you start the
+   review, ask before the structure pass: `--uncommitted` would pull them into later rounds.
+2. **Read** the findings (see Reading a bug round).
+3. **Triage** every finding, P3s included, into one of the five buckets (see Triaging bugs).
 4. **Fix** the Fix bucket (see Fixing), with no new test or lint failures after each fix.
 5. **Report** the round to the user in a line or two: what was real, and what was fixed, documented or declined, and
    why.
 6. **Decide**: run another round, stop (see When to stop), or stop and ask (see When the code is fragile).
 
-A round is done when every finding is in a bucket and every Fix is made and tested. The loop is done when a stop sign
-shows, every test passes or fails only as it did before the change, and you've asked the user before committing.
+A round is done when every finding is in a bucket and every Fix is made and tested.
 
-## Running it
+## Running a bug round
 
 - Pick the scope flag:
   - `--commit <sha>`: one commit, even with later commits on top. Probes and fixes run on the current checkout: if the
@@ -60,7 +140,7 @@ shows, every test passes or fails only as it did before the change, and you've a
   Don't when there are no fixes since the last round, since the round would review nothing new, or when the question
   is about what the review should cover.
 
-## Reading the output
+## Reading a bug round
 
 - Read the review file. The log is long, 1,000 to 11,000 lines of the commands Codex ran: grep it, don't read it.
 - The review is a summary paragraph, then one bullet per finding: `- [P1|P2|P3] <title> — <path>:<lines>`, then a concrete
@@ -70,7 +150,7 @@ shows, every test passes or fails only as it did before the change, and you've a
   and copy its inputs exactly, reading it before you run it. A probe rebuilt from the prose can miss what made it
   fail.
 
-## Triage
+## Triaging bugs
 
 Sort each finding into one of:
 
