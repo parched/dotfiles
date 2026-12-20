@@ -7,6 +7,9 @@ match; otherwise it's rewritten with sorted keys.
 Effort is set per model under modelSettings: for current models Claude Code
 ignores a top-level effortLevel in user settings, and /effort saves there too.
 
+Skills are opt-in: the claude.ai-synced skills are hidden from the model but
+still run when typed as /name.
+
 Takes a dict: current (the file's contents, "" when missing) and chezmoi.
 */ -}}
 {{- $statusLine := "~/.claude/statusline.sh" -}}
@@ -19,6 +22,9 @@ Takes a dict: current (the file's contents, "" when missing) and chezmoi.
       "statusLine.type" "command"
       "statusLine.command" $statusLine
       "modelSettings.opus.effortLevel" "high" -}}
+{{- range list "built-in-browser" "chrome-browser" "computer-use" "deep-research" "docs" "docx" "google-workspace" "import-memory" "morning" "pdf" "pptx" "skill-creator" "xlsx" -}}
+{{-   $managed = set $managed (printf "skillOverrides.anthropic-skills:%s" .) "user-invocable-only" -}}
+{{- end -}}
 {{- $original := dict -}}
 {{- $merged := dict -}}
 {{- if .current -}}
