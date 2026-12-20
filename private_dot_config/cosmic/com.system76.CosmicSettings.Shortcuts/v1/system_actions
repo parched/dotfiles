@@ -1,0 +1,5 @@
+{
+    PlayPause: "playerctl --player=spotify,%any play-pause",
+    PlayNext: "playerctl --player=spotify,%any next",
+    PlayPrev: "playerctl --player=spotify,%any previous",
+}
