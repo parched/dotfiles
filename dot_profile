@@ -8,26 +8,40 @@
 # for ssh logins, install and configure the libpam-umask package.
 #umask 022
 
+# This file can run more than once per session: greetd sources it, then
+# start-cosmic runs a login shell. So only add entries that are missing.
+path_prepend() {
+    case ":$PATH:" in
+        *":$1:"*) ;;
+        *) PATH="$1:$PATH" ;;
+    esac
+}
+
 # set PATH so it includes user's private bin if it exists
 if [ -d "$HOME/bin" ] ; then
-    PATH="$HOME/bin:$PATH"
+    path_prepend "$HOME/bin"
 fi
 
 # set PATH so it includes user's private bin if it exists
 if [ -d "$HOME/.local/bin" ] ; then
-    PATH="$HOME/.local/bin:$PATH"
+    path_prepend "$HOME/.local/bin"
 fi
 
-PATH="$HOME/.cargo/bin:$PATH"
+path_prepend "$HOME/.cargo/bin"
 
 export VOLTA_HOME="$HOME/.volta"
-PATH="$VOLTA_HOME/bin:$PATH"
+path_prepend "$VOLTA_HOME/bin"
 
 if [ -x "$HOME/.dotnet/dotnet" ] ; then
-    PATH="$HOME/.dotnet:$PATH"
+    path_prepend "$HOME/.dotnet"
     export DOTNET_ROOT="$HOME/.dotnet"
-    export SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:${SSL_CERT_DIR:-/etc/ssl/certs}"
+    case ":${SSL_CERT_DIR:-}:" in
+        *":$HOME/.aspnet/dev-certs/trust:"*) ;;
+        *) export SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:${SSL_CERT_DIR:-/etc/ssl/certs}" ;;
+    esac
 fi
+
+unset -f path_prepend
 
 if command -v vim >/dev/null 2>&1 ; then
     EDITOR=vim
